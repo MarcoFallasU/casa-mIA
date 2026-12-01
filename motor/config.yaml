@@ -1,0 +1,36 @@
+# Configuración del motor.
+
+# De dónde viene el video: un archivo (ruta relativa a esta carpeta, por ejemplo
+# ../videos_locales/ejemplo.mp4) o una dirección en vivo.
+# Ahora: la cámara de la casa, publicada por go2rtc (tiene que estar corriendo).
+fuente: rtsp://localhost:8554/puerta
+
+# Modelo de detección ya entrenado. Se descarga solo la primera vez que corre.
+modelo: yolo11n.pt
+
+# Qué tan seguro tiene que estar el modelo para decir "esto es una persona" (0 a 1)
+confianza: 0.5
+
+# Línea virtual de la puerta, como fracción del ancho (x) y del alto (y) de la
+# imagen: 0 es el borde izquierdo/superior y 1 el derecho/inferior.
+# Ahora: una línea vertical pegada al borde derecho de la puerta blanca de la
+# casa, que va de abajo hacia arriba. Hay que ajustarla probando con gente real.
+linea:
+  x1: 0.44
+  y1: 0.95
+  x2: 0.44
+  y2: 0.20
+
+# Qué lado de la línea es "adentro de la casa": positivo o negativo.
+# Caminando del punto 1 al punto 2, positivo es el lado derecho.
+# Con la línea de arriba (va hacia arriba), positivo = la derecha de la imagen
+# y negativo = la izquierda, donde está la puerta. Por eso "adentro" es negativo:
+# pasar de derecha a izquierda (hacia la puerta) es ENTRADA y al revés es SALIDA.
+adentro: negativo
+
+# Zona alrededor de la línea (en píxeles) donde no se decide nada.
+# Evita contar a alguien que solo toca la línea o se queda en la puerta.
+margen_px: 20
+
+# A dónde se mandan las entradas y salidas
+api_url: http://localhost:8000

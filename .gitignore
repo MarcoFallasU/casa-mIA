@@ -1,0 +1,27 @@
+﻿# Secretos
+.env
+
+# Videos e imágenes de la cámara (son de la familia)
+videos_locales/
+*.mp4
+*.avi
+*.mkv
+*.media
+*.jpg
+*.jpeg
+*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Base de datos local
+*.db
+*.sqlite
+
+# go2rtc: programa y configuración (guarda la cuenta de Tuya)
+go2rtc/
+
+# Modelos de IA descargados (se bajan solos la primera vez)
+*.pt

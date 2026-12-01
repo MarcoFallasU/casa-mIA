@@ -1,0 +1,149 @@
+"""Ventana para ver cómo el motor mira la cámara.
+
+Dibuja sobre el video: la línea de la puerta, la zona de umbral, las personas
+que detecta (con su número de seguimiento) y los contadores.
+
+Teclas: q o Esc = salir, espacio = pausar.
+"""
+import cv2
+import numpy as np
+
+from cruce import DetectorDeCruces
+
+VERDE = (60, 200, 60)      # persona del lado de adentro
+ROJO = (60, 60, 230)       # persona del lado de afuera
+GRIS = (170, 170, 170)     # persona dentro de la zona de umbral (no se decide nada)
+AMARILLO = (0, 220, 255)
+BLANCO = (255, 255, 255)
+NEGRO = (0, 0, 0)
+
+CUADROS_DE_AVISO = 45  # cuántos cuadros se queda en pantalla el aviso de un evento
+
+
+def _texto(img, texto, pos, color=BLANCO, escala=0.6, grosor=2):
+    """Texto con borde negro para que se lea sobre cualquier fondo."""
+    cv2.putText(img, texto, pos, cv2.FONT_HERSHEY_SIMPLEX, escala, NEGRO, grosor + 2, cv2.LINE_AA)
+    cv2.putText(img, texto, pos, cv2.FONT_HERSHEY_SIMPLEX, escala, color, grosor, cv2.LINE_AA)
+
+
+def dibujar(
+    frame: np.ndarray,
+    detector: DetectorDeCruces,
+    personas: list[tuple[int, float, float, float, float]],
+    entradas: int,
+    salidas: int,
+    aviso: str | None = None,
+) -> np.ndarray:
+    """Devuelve una copia del cuadro con todo dibujado.
+
+    personas: lista de (id, x1, y1, x2, y2).
+    """
+    img = frame.copy()
+    linea = detector.linea
+    margen = detector.margen_px
+
+    # Vector perpendicular a la línea, apuntando al lado positivo, de largo 1
+    dx, dy = linea.x2 - linea.x1, linea.y2 - linea.y1
+    largo = (dx * dx + dy * dy) ** 0.5
+    nx, ny = -dy / largo, dx / largo
+
+    # Zona de umbral: franja amarilla semitransparente alrededor de la línea
+    franja = np.array(
+        [
+            (linea.x1 + nx * margen, linea.y1 + ny * margen),
+            (linea.x2 + nx * margen, linea.y2 + ny * margen),
+            (linea.x2 - nx * margen, linea.y2 - ny * margen),
+            (linea.x1 - nx * margen, linea.y1 - ny * margen),
+        ],
+        dtype=np.int32,
+    )
+    capa = img.copy()
+    cv2.fillPoly(capa, [franja], AMARILLO)
+    img = cv2.addWeighted(capa, 0.25, img, 0.75, 0)
+
+    p1 = (int(linea.x1), int(linea.y1))
+    p2 = (int(linea.x2), int(linea.y2))
+    cv2.line(img, p1, p2, AMARILLO, 2, cv2.LINE_AA)
+
+    # Etiquetas de qué lado es adentro y cuál es afuera
+    cx, cy = (linea.x1 + linea.x2) / 2, (linea.y1 + linea.y2) / 2
+    signo_adentro = 1 if detector.adentro_es_positivo else -1
+    for texto, signo, color in (("ADENTRO", signo_adentro, VERDE), ("AFUERA", -signo_adentro, ROJO)):
+        pos = (int(cx + nx * signo * (margen + 25)) - 35, int(cy + ny * signo * (margen + 25)))
+        _texto(img, texto, pos, color, escala=0.55)
+
+    # Personas
+    for id_persona, x1, y1, x2, y2 in personas:
+        pie_x, pie_y = (x1 + x2) / 2, y2
+        d = linea.distancia_con_signo(pie_x, pie_y)
+        if abs(d) < margen:
+            color = GRIS
+        elif (d > 0) == detector.adentro_es_positivo:
+            color = VERDE
+        else:
+            color = ROJO
+        cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
+        cv2.circle(img, (int(pie_x), int(pie_y)), 6, color, -1)
+        _texto(img, f"#{id_persona}", (int(x1), max(int(y1) - 6, 14)), color, escala=0.6)
+
+    # Contadores (arriba a la izquierda)
+    dentro = max(0, entradas - salidas)
+    _texto(img, f"Entradas: {entradas}   Salidas: {salidas}", (10, 25))
+    _texto(img, f"Adentro (solo esta sesion): {dentro}", (10, 50))
+
+    if aviso:
+        _texto(img, aviso, (10, 85), AMARILLO, escala=0.9, grosor=2)
+
+    return img
+
+
+class Visor:
+    """La ventana. Muestra cada cuadro y atiende las teclas."""
+
+    def __init__(self, detector: DetectorDeCruces, nombre: str = "casa-mIA (q para salir, espacio para pausar)"):
+        self.detector = detector
+        self.nombre = nombre
+        self.entradas = 0
+        self.salidas = 0
+        self._aviso = None
+        self._cuadros_aviso = 0
+        self._primera_vez = True
+
+    def registrar_evento(self, tipo: str, id_persona: int) -> None:
+        if tipo == "entrada":
+            self.entradas += 1
+        else:
+            self.salidas += 1
+        self._aviso = f"{tipo.upper()}  persona #{id_persona}"
+        self._cuadros_aviso = CUADROS_DE_AVISO
+
+    def mostrar(self, frame: np.ndarray, personas: list) -> bool:
+        """Muestra el cuadro. Devuelve False si el usuario quiere salir."""
+        aviso = self._aviso if self._cuadros_aviso > 0 else None
+        self._cuadros_aviso -= 1
+
+        img = dibujar(frame, self.detector, personas, self.entradas, self.salidas, aviso)
+
+        if self._primera_vez:
+            cv2.namedWindow(self.nombre, cv2.WINDOW_NORMAL)
+            alto, ancho = img.shape[:2]
+            escala = min(1.0, 1100 / ancho, 700 / alto)  # que quepa en pantalla
+            cv2.resizeWindow(self.nombre, int(ancho * escala), int(alto * escala))
+            self._primera_vez = False
+
+        cv2.imshow(self.nombre, img)
+        tecla = cv2.waitKey(1) & 0xFF
+        if tecla == ord(" "):  # pausa: espera otra tecla
+            while True:
+                tecla = cv2.waitKey(50) & 0xFF
+                if tecla in (ord(" "), ord("q"), 27) or self._ventana_cerrada():
+                    break
+        if tecla in (ord("q"), 27) or self._ventana_cerrada():
+            return False
+        return True
+
+    def _ventana_cerrada(self) -> bool:
+        return cv2.getWindowProperty(self.nombre, cv2.WND_PROP_VISIBLE) < 1
+
+    def cerrar(self) -> None:
+        cv2.destroyAllWindows()
