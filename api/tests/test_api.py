@@ -49,6 +49,19 @@ def test_datos_invalidos_se_rechazan(cliente):
     assert r.status_code == 422
 
 
+def test_la_pagina_web_se_sirve_en_la_raiz(cliente):
+    r = cliente.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    assert "casa-mIA" in r.text
+
+
+def test_la_pagina_no_tapa_las_rutas_de_la_api(cliente):
+    assert cliente.get("/estado").headers["content-type"].startswith("application/json")
+    assert cliente.get("/salud").json()["api"] == "ok"
+    assert cliente.get("/docs").status_code == 200
+
+
 def test_salud(cliente):
     r = cliente.get("/salud").json()
     assert r["api"] == "ok" and r["base_de_datos"] == "ok"

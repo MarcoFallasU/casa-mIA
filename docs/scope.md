@@ -84,7 +84,7 @@ Con la cámara real, a la puerta se le dibujaron tres zonas sobre el piso (rosa,
 - Tocó primero la verde, luego la rosa y deja de tocar la verde: **salida**, -1.
 - La zona amarilla (el medio) no cambia nada.
 - Después de un evento, la persona queda "en proceso" desde la zona donde está. Si entra y se devuelve, se cuenta la entrada y después la salida.
-- **Confirmación:** la persona tiene que quedarse en la zona nueva medio segundo (`confirmar_s`) antes de contar. Si se devuelve antes, no cuenta nada.
+- **Confirmación:** opcionalmente la persona tiene que quedarse en la zona nueva un tiempo (`confirmar_s`) antes de contar; si se devuelve antes, no cuenta nada. Está en 0 (cuenta enseguida) porque con medio segundo no se detectó a una persona que entró corriendo.
 - **Espera:** después de contar un evento, esa misma persona no cuenta otro durante 3 segundos (`espera_s`). Esto evita que los saltos de la detección, que pasan los pies de una zona a otra aunque la persona esté quieta, den entradas y salidas de más.
 
 Esto reemplaza al cruce de una línea (que sigue en el código, apagado), porque la cámara ve la puerta desde afuera y la persona desaparece al entrar.

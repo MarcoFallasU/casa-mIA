@@ -53,7 +53,7 @@ zonas:
 conteo:
   afuera: rosa
   adentro: verde
-  confirmar_s: 0.5
+  confirmar_s: 0   # 0 = cuenta en cuanto toca la zona nueva (antes 0.5; se quitó porque no detectaba a alguien que entró corriendo)
   espera_s: 3
 
 # Modo anterior, con una línea que se cruza. No usar a la vez que "conteo". Está apagado: para volver a usarlo

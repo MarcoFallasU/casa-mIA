@@ -8,9 +8,11 @@ import os
 import shutil
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import db
@@ -170,3 +172,10 @@ def salud():
         "motor": motor,  # si el motor está viendo video; la cámara cuenta como parte del motor
         "disco_usado_pct": round(uso.used / uso.total * 100, 1),
     }
+
+
+# La página web para la familia (carpeta frontend/). Va al final para que las rutas
+# de arriba (/estado, /eventos, ...) tengan prioridad sobre ella.
+CARPETA_WEB = Path(__file__).parent.parent / "frontend"
+if (CARPETA_WEB / "index.html").exists():
+    app.mount("/", StaticFiles(directory=CARPETA_WEB, html=True), name="web")

@@ -12,7 +12,7 @@ El alcance completo está en [docs/scope.md](docs/scope.md).
 |---|---|---|
 | Motor | `motor/` | Mira el video, detecta y sigue personas, y cuenta cuándo cruzan la línea de la puerta. Manda cada entrada o salida a la API. |
 | API | `api/` | Guarda el conteo y el historial. Responde consultas. No sabe nada de video. |
-| Frontend | `frontend/` | App para la familia. Solo habla con la API. (Todavía sin empezar.) |
+| Frontend | `frontend/` | Página web para la familia: contador de personas y la imagen de la cámara. Solo habla con la API. |
 
 ## Orden de trabajo
 1. Modelo de IA (contar entradas y salidas, medido con videos reales)
@@ -55,6 +55,16 @@ Pruebas: `.venv\Scripts\python -m pytest`
 Qué hace: guarda el conteo en `api/casa.db` (un archivo, no se sube al repositorio), responde `GET /estado` y `GET /eventos`, recibe las entradas y salidas del motor y permite corregir el número a mano. Si el motor deja de mandar su señal de vida (`POST /latido`) por más de 60 segundos, la API guarda un corte en el historial y marca el estado como incierto hasta que alguien corrija el número. Ese tiempo se puede cambiar con la variable `CASA_LATIDO_MAX_S`.
 
 Para que el motor mande sus eventos a la API, abre las dos al mismo tiempo (la API primero) y corre el motor sin `--sin-api`.
+
+### Página web
+La misma API sirve la página: con la API corriendo, abre http://localhost:8000. Muestra cuántas personas hay, si el conteo es dudoso y la imagen de la cámara (la sirve go2rtc, así que go2rtc tiene que estar abierto; el stream se llama `puerta`).
+Se actualiza sola cada 2 segundos. El código está en `frontend/index.html`, un solo archivo.
+
+Para verla desde el celular, en la misma red Wi-Fi, abre la API para toda la red y entra con la dirección de la laptop (por ejemplo `http://192.168.0.15:8000`):
+```powershell
+.venv\Scripts\python -m uvicorn main:app --host 0.0.0.0
+```
+Windows puede pedir permiso en el Firewall. Ojo: por ahora no hay contraseña, así que cualquiera en tu Wi-Fi puede ver la cámara y corregir el número.
 
 ### Motor
 Primero pon un video en `videos_locales/` y ajusta `fuente` y la `linea` en `motor/config.yaml`.

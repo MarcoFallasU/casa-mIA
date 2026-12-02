@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>casa-mIA</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fondo: #f6f5f1; --tarjeta: #ffffff; --texto: #1d1d1b; --suave: #6b6a64; --borde: #e2e0d8;
+    --hay: #17603b; --hay-fondo: #e1f2e8;
+    --nadie: #55544e; --nadie-fondo: #ecebe6;
+    --aviso: #7a4f00; --aviso-fondo: #fdefd0;
+    --error: #8c2b22; --error-fondo: #fbe3df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #161614; --tarjeta: #21211e; --texto: #f0efe9; --suave: #a3a199; --borde: #33332e;
+      --hay: #86dba9; --hay-fondo: #17332a;
+      --nadie: #bdbbb2; --nadie-fondo: #2c2c28;
+      --aviso: #f2c46b; --aviso-fondo: #3a2e12;
+      --error: #f2a39a; --error-fondo: #3d1c18;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 40px; background: var(--fondo); color: var(--texto);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--suave); letter-spacing: .02em; }
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; }
+  .estado { padding: 22px 20px; text-align: center; transition: background .3s; }
+  .estado.hay { background: var(--hay-fondo); color: var(--hay); }
+  .estado.nadie { background: var(--nadie-fondo); color: var(--nadie); }
+  .numero { font-size: 96px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .frase { margin-top: 6px; font-size: 20px; font-weight: 600; }
+  .detalle { margin-top: 4px; font-size: 14px; opacity: .8; }
+  .banner { padding: 12px 16px; border-radius: 12px; font-size: 15px; }
+  .banner.aviso { background: var(--aviso-fondo); color: var(--aviso); }
+  .banner.error { background: var(--error-fondo); color: var(--error); }
+  .camara { aspect-ratio: 16 / 9; width: 100%; border: 0; display: block; background: #000; }
+  .pie { padding: 10px 14px; font-size: 13px; color: var(--suave); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>casa-mIA</h1>
+
+  <div id="sinconexion" class="banner error" hidden>No hay conexión con el servidor. Se sigue intentando.</div>
+  <div id="incierto" class="banner aviso" hidden></div>
+
+  <section id="estado" class="tarjeta estado nadie" aria-live="polite">
+    <div id="numero" class="numero">–</div>
+    <div id="frase" class="frase">Cargando…</div>
+    <div id="detalle" class="detalle"></div>
+  </section>
+
+  <section class="tarjeta">
+    <iframe id="camara" class="camara" title="Cámara de la puerta" allow="autoplay; fullscreen"></iframe>
+    <div class="pie">Si no se ve la imagen, revisa que go2rtc esté abierto en la laptop.</div>
+  </section>
+</main>
+
+<script>
+  // Ajustes: cada cuántos milisegundos se pregunta el estado, y el stream de go2rtc
+  const CADA_MS = 2000;
+  const GO2RTC_PUERTO = 1984;
+  const STREAM = "puerta";
+
+  const $ = (id) => document.getElementById(id);
+
+  // La imagen sale de go2rtc, en el mismo equipo desde donde se abrió esta página
+  $("camara").src = `http://${location.hostname}:${GO2RTC_PUERTO}/stream.html?src=${STREAM}&mode=webrtc,mse`;
+
+  function haceCuanto(iso) {
+    if (!iso) return "Todavía no hay movimientos";
+    const seg = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (seg < 60) return "Último movimiento: hace menos de un minuto";
+    const min = Math.round(seg / 60);
+    if (min < 60) return `Último movimiento: hace ${min} min`;
+    const horas = Math.floor(min / 60);
+    if (horas < 24) return `Último movimiento: hace ${horas} h`;
+    return "Último movimiento: " + new Date(iso).toLocaleString("es");
+  }
+
+  async function actualizar() {
+    try {
+      const r = await fetch("/estado", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const e = await r.json();
+
+      $("sinconexion").hidden = true;
+      $("numero").textContent = e.personas;
+      $("frase").textContent = e.hay_alguien
+        ? (e.personas === 1 ? "Hay 1 persona en casa" : `Hay ${e.personas} personas en casa`)
+        : "No hay nadie en casa";
+      $("detalle").textContent = haceCuanto(e.ultimo_movimiento);
+      $("estado").className = "tarjeta estado " + (e.hay_alguien ? "hay" : "nadie");
+
+      $("incierto").hidden = e.confiable;
+      if (!e.confiable) {
+        $("incierto").textContent = "El conteo puede estar mal" + (e.motivo_incierto ? ": " + e.motivo_incierto : "") + ".";
+      }
+      document.title = `(${e.personas}) casa-mIA`;
+    } catch (err) {
+      $("sinconexion").hidden = false;
+    }
+  }
+
+  actualizar();
+  setInterval(actualizar, CADA_MS);
+</script>
+</body>
+</html>
