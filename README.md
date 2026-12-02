@@ -12,7 +12,7 @@ El alcance completo está en [docs/scope.md](docs/scope.md).
 |---|---|---|
 | Motor | `motor/` | Mira el video, detecta y sigue personas, y cuenta cuándo cruzan la línea de la puerta. Manda cada entrada o salida a la API. |
 | API | `api/` | Guarda el conteo y el historial. Responde consultas. No sabe nada de video. |
-| Frontend | `frontend/` | Página web para la familia: contador de personas y la imagen de la cámara. Solo habla con la API. |
+| Frontend | `frontend/` | Página web para la familia: solo muestra cuántas personas hay en la casa. No muestra la cámara. Solo habla con la API. |
 
 ## Orden de trabajo
 1. Modelo de IA (contar entradas y salidas, medido con videos reales)
@@ -57,7 +57,7 @@ Qué hace: guarda el conteo en `api/casa.db` (un archivo, no se sube al reposito
 Para que el motor mande sus eventos a la API, abre las dos al mismo tiempo (la API primero) y corre el motor sin `--sin-api`.
 
 ### Página web
-La misma API sirve la página: con la API corriendo, abre http://localhost:8000. Muestra cuántas personas hay, si el conteo es dudoso y la imagen de la cámara (la sirve go2rtc, así que go2rtc tiene que estar abierto; el stream se llama `puerta`).
+La misma API sirve la página: con la API corriendo, abre http://localhost:8000. Muestra cuántas personas hay en la casa y un aviso si el conteo es dudoso. No muestra la cámara a propósito: así quien abra la página no ve el video de la casa. go2rtc solo lo necesita el motor, no la página.
 Se actualiza sola cada 2 segundos. El código está en `frontend/index.html`, un solo archivo.
 
 Para verla desde el celular, en la misma red Wi-Fi, abre la API para toda la red y entra con la dirección de la laptop (por ejemplo `http://192.168.0.15:8000`):

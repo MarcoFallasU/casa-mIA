@@ -30,17 +30,15 @@
   main { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
   h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--suave); letter-spacing: .02em; }
   .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; }
-  .estado { padding: 22px 20px; text-align: center; transition: background .3s; }
+  .estado { padding: 44px 20px; text-align: center; transition: background .3s; }
   .estado.hay { background: var(--hay-fondo); color: var(--hay); }
   .estado.nadie { background: var(--nadie-fondo); color: var(--nadie); }
-  .numero { font-size: 96px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .numero { font-size: 120px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
   .frase { margin-top: 6px; font-size: 20px; font-weight: 600; }
   .detalle { margin-top: 4px; font-size: 14px; opacity: .8; }
   .banner { padding: 12px 16px; border-radius: 12px; font-size: 15px; }
   .banner.aviso { background: var(--aviso-fondo); color: var(--aviso); }
   .banner.error { background: var(--error-fondo); color: var(--error); }
-  .camara { aspect-ratio: 16 / 9; width: 100%; border: 0; display: block; background: #000; }
-  .pie { padding: 10px 14px; font-size: 13px; color: var(--suave); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -57,22 +55,13 @@
     <div id="detalle" class="detalle"></div>
   </section>
 
-  <section class="tarjeta">
-    <iframe id="camara" class="camara" title="Cámara de la puerta" allow="autoplay; fullscreen"></iframe>
-    <div class="pie">Si no se ve la imagen, revisa que go2rtc esté abierto en la laptop.</div>
-  </section>
 </main>
 
 <script>
-  // Ajustes: cada cuántos milisegundos se pregunta el estado, y el stream de go2rtc
+  // Ajuste: cada cuántos milisegundos se pregunta el estado
   const CADA_MS = 2000;
-  const GO2RTC_PUERTO = 1984;
-  const STREAM = "puerta";
 
   const $ = (id) => document.getElementById(id);
-
-  // La imagen sale de go2rtc, en el mismo equipo desde donde se abrió esta página
-  $("camara").src = `http://${location.hostname}:${GO2RTC_PUERTO}/stream.html?src=${STREAM}&mode=webrtc,mse`;
 
   function haceCuanto(iso) {
     if (!iso) return "Todavía no hay movimientos";
