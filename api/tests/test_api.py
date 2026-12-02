@@ -1,21 +1,3 @@
-import sys
-from pathlib import Path
-
-import pytest
-from fastapi.testclient import TestClient
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-import main  # noqa: E402
-
-
-@pytest.fixture()
-def cliente(tmp_path, monkeypatch):
-    monkeypatch.setenv("CASA_DB", str(tmp_path / "prueba.db"))
-    with TestClient(main.app) as c:
-        yield c
-
-
 def evento(cliente, tipo, cantidad=1):
     return cliente.post("/eventos", json={"tipo": tipo, "cantidad": cantidad, "origen": "simulador"})
 

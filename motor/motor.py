@@ -1,5 +1,8 @@
-"""Motor de casa-mIA: mira el video, detecta personas, las sigue y cuenta
-cuándo cruzan la línea de la puerta.
+"""Motor de casa-mIA: mira el video, detecta personas, las sigue y cuenta entradas
+y salidas.
+
+Con `zonas` y `conteo` en el config cuenta según las zonas que toca cada persona
+(ver conteo.py). Con `linea` en el config cuenta cuando una persona la cruza.
 
 Uso:
     python motor.py                      # usa config.yaml y manda eventos a la API
@@ -9,12 +12,15 @@ Uso:
     python motor.py --fuente ruta.mp4    # otro video, sin tocar el config
 """
 import argparse
+import time
 from pathlib import Path
 
 import yaml
 
-from cliente_api import enviar_evento
+from cliente_api import Latidos, enviar_evento
+from conteo import ContadorPorZonas
 from cruce import DetectorDeCruces, Linea
+from zonas import crear_zonas, zonas_que_toca
 
 
 def cargar_config(ruta: Path) -> dict:
@@ -63,8 +69,16 @@ def main() -> None:
     from ultralytics import YOLO
 
     modelo = YOLO(cfg["modelo"])
-    detector = None  # se crea con el primer cuadro, cuando se sabe el tamaño de la imagen
+    iniciado = False   # las zonas y la línea se crean con el primer cuadro, cuando se sabe el tamaño de la imagen
+    detector = None    # el de la línea (solo si el config tiene "linea")
+    zonas = None       # las zonas (solo si el config tiene "zonas")
+    conteo = None      # el conteo por zonas (solo si el config tiene "conteo")
     visor = None
+
+    latidos = None
+    if not args.sin_api:
+        latidos = Latidos(cfg["api_url"])  # le avisa a la API que el motor sigue viendo video
+        latidos.iniciar()
 
     print(f"Fuente: {fuente}")
     resultados = modelo.track(
@@ -79,27 +93,56 @@ def main() -> None:
 
     try:
         for n_cuadro, r in enumerate(resultados):
-            if detector is None:
+            if not iniciado:
                 alto, ancho = r.orig_shape
-                l = cfg["linea"]
-                linea = Linea(l["x1"] * ancho, l["y1"] * alto, l["x2"] * ancho, l["y2"] * alto)
-                detector = DetectorDeCruces(linea, cfg["adentro"], cfg["margen_px"])
+                if cfg.get("linea"):
+                    l = cfg["linea"]
+                    linea = Linea(l["x1"] * ancho, l["y1"] * alto, l["x2"] * ancho, l["y2"] * alto)
+                    detector = DetectorDeCruces(linea, cfg["adentro"], cfg["margen_px"])
+                if cfg.get("zonas"):
+                    zonas = crear_zonas(cfg["zonas"], ancho, alto)
+                if cfg.get("conteo"):
+                    if not zonas:
+                        raise SystemExit("El config tiene 'conteo' pero no tiene 'zonas'.")
+                    c = cfg["conteo"]
+                    conteo = ContadorPorZonas(
+                        c["afuera"], c["adentro"], c.get("confirmar_s", 0.0), c.get("espera_s", 0.0)
+                    )
+                if detector and conteo:
+                    raise SystemExit("El config tiene 'linea' y 'conteo' a la vez. Usa solo uno, o se cuenta doble.")
+                if not detector and not conteo:
+                    raise SystemExit("El config no tiene ni 'linea' ni 'conteo'. Agrega alguno de los dos.")
                 if args.ver:
                     from visor import Visor
 
-                    visor = Visor(detector)
+                    visor = Visor(detector, zonas)
+                iniciado = True
 
+            if latidos:
+                latidos.cuadro_procesado()
+
+            cuando = f"segundo {n_cuadro / fps:.1f}" if fps else f"cuadro {n_cuadro}"
+            # El tiempo del video: en un archivo se calcula por el cuadro, en vivo es el reloj
+            ahora = n_cuadro / fps if fps else time.monotonic()
             personas = []
             if r.boxes.id is not None:
                 for caja, id_persona in zip(r.boxes.xyxy.tolist(), r.boxes.id.int().tolist()):
                     x1, y1, x2, y2 = caja
                     personas.append((id_persona, x1, y1, x2, y2))
                     # Se usan los pies (centro de abajo de la caja): es donde la persona toca el piso
-                    evento = detector.actualizar(id_persona, (x1 + x2) / 2, y2)
+                    pie_x, pie_y = (x1 + x2) / 2, y2
+
+                    evento = None
+                    if detector:
+                        evento = detector.actualizar(id_persona, pie_x, pie_y)
+                    elif conteo:
+                        estaba_en_proceso = conteo.en_proceso(id_persona)
+                        evento = conteo.actualizar(id_persona, zonas_que_toca(zonas, pie_x, pie_y), ahora)
+                        if not estaba_en_proceso and conteo.en_proceso(id_persona):
+                            print(f"[en proceso] persona {id_persona}, empezó en {conteo.primera_zona(id_persona)} ({cuando})")
+
                     if evento is None:
                         continue
-
-                    cuando = f"segundo {n_cuadro / fps:.1f}" if fps else f"cuadro {n_cuadro}"
                     print(f"[{evento}] persona {id_persona} ({cuando})")
                     if visor:
                         visor.registrar_evento(evento, id_persona)
@@ -109,6 +152,8 @@ def main() -> None:
             if visor and not visor.mostrar(r.orig_img, personas):
                 break
     finally:
+        if latidos:
+            latidos.detener()
         if visor:
             visor.cerrar()
 

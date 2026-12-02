@@ -75,6 +75,20 @@ Antes de grabar o entrenar, hay que listar todas las formas de entrar y salir de
   - Personas que pasan por la calle o por el fondo de la imagen.
   - Reflejos, sombras, personas en una tele o en fotos.
 
+#### Versión actual del prototipo: conteo por zonas
+
+Con la cámara real, a la puerta se le dibujaron tres zonas sobre el piso (rosa, amarilla y verde; ver `motor/config.yaml`). La posición de una persona es la de sus pies. La regla es:
+
+- Al tocar la zona rosa (afuera) o la verde (adentro), la persona queda "en proceso".
+- Tocó primero la rosa, luego la verde y deja de tocar la rosa: **entrada**, +1.
+- Tocó primero la verde, luego la rosa y deja de tocar la verde: **salida**, -1.
+- La zona amarilla (el medio) no cambia nada.
+- Después de un evento, la persona queda "en proceso" desde la zona donde está. Si entra y se devuelve, se cuenta la entrada y después la salida.
+- **Confirmación:** la persona tiene que quedarse en la zona nueva medio segundo (`confirmar_s`) antes de contar. Si se devuelve antes, no cuenta nada.
+- **Espera:** después de contar un evento, esa misma persona no cuenta otro durante 3 segundos (`espera_s`). Esto evita que los saltos de la detección, que pasan los pies de una zona a otra aunque la persona esté quieta, den entradas y salidas de más.
+
+Esto reemplaza al cruce de una línea (que sigue en el código, apagado), porque la cámara ve la puerta desde afuera y la persona desaparece al entrar.
+
 ### 1.4 Enfoque
 
 No se entrena una IA desde cero. Se arma una cadena de tres piezas:
@@ -258,8 +272,12 @@ El servidor no necesita saber si los eventos vienen de la IA o de pruebas. Todos
   ```json
   { "personas": 0 }
   ```
-- `GET /eventos?limite=50` devuelve el historial, incluidos cortes y correcciones.
-- `GET /salud` devuelve el estado de cada componente.
+- `GET /eventos?limite=50` devuelve el historial, incluidos cortes y correcciones. Los cortes traen `tipo: "corte"`, la hora de inicio en `hora` y la de fin en `fin` (`null` si sigue el corte).
+- `GET /salud` devuelve el estado de cada componente: la API, la base de datos, el motor (si da señal de vida) y el disco usado.
+- `POST /latido` es la señal de vida del motor. Se manda cada 10 segundos mientras el motor recibe video. Si pasan más de 60 segundos sin señal, la API abre un corte y marca el estado como incierto. Cuando la señal vuelve, cierra el corte y el estado sigue incierto hasta que alguien corrige el número.
+  ```json
+  { "componente": "motor" }
+  ```
 
 Stack sugerido: Python + FastAPI + SQLite.
 

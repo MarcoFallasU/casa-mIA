@@ -13,20 +13,57 @@ confianza: 0.5
 
 # Línea virtual de la puerta, como fracción del ancho (x) y del alto (y) de la
 # imagen: 0 es el borde izquierdo/superior y 1 el derecho/inferior.
-# Ahora: una línea vertical pegada al borde derecho de la puerta blanca de la
-# casa, que va de abajo hacia arriba. Hay que ajustarla probando con gente real.
-linea:
-  x1: 0.44
-  y1: 0.95
-  x2: 0.44
-  y2: 0.20
+# Zonas de la puerta, dibujadas a mano sobre una captura de la cámara.
+# Cada zona es una lista de puntos (x, y) como fracción del ancho y del alto de
+# la imagen. Si un punto cae en dos zonas, gana la que aparece primero.
+zonas:
+  amarilla:   # umbral: la franja del medio
+    - [0.451, 0.722]
+    - [0.456, 0.737]
+    - [0.544, 0.771]
+    - [0.568, 0.790]
+    - [0.575, 0.781]
+    - [0.572, 0.769]
+    - [0.478, 0.722]
+  rosa:       # lado del portón (arriba de la franja)
+    - [0.454, 0.615]
+    - [0.453, 0.703]
+    - [0.460, 0.713]
+    - [0.588, 0.769]
+    - [0.589, 0.709]
+    - [0.473, 0.654]
+    - [0.472, 0.616]
+  verde:      # lado de la casa (abajo de la franja)
+    - [0.447, 0.741]
+    - [0.447, 0.802]
+    - [0.560, 0.856]
+    - [0.559, 0.795]
+    - [0.463, 0.741]
 
-# Qué lado de la línea es "adentro de la casa": positivo o negativo.
-# Caminando del punto 1 al punto 2, positivo es el lado derecho.
-# Con la línea de arriba (va hacia arriba), positivo = la derecha de la imagen
-# y negativo = la izquierda, donde está la puerta. Por eso "adentro" es negativo:
-# pasar de derecha a izquierda (hacia la puerta) es ENTRADA y al revés es SALIDA.
-adentro: negativo
+# Cómo se cuenta con las zonas (la persona se sigue por la posición de sus pies):
+# - Al tocar la zona de afuera o la de adentro, la persona queda "en proceso".
+# - Si tocó primero la de afuera, luego la de adentro y deja de tocar la de afuera: ENTRADA (+1).
+# - Si tocó primero la de adentro, luego la de afuera y deja de tocar la de adentro: SALIDA (-1).
+# - La zona del medio (amarilla) no cambia nada.
+# Para que los saltos de la detección no cuenten de más:
+# - confirmar_s: la persona tiene que quedarse este tiempo (en segundos) en la zona
+#   nueva antes de contar. Si se devuelve antes, no cuenta nada. Subirlo si cuenta de más.
+# - espera_s: después de contar un evento, esa persona no cuenta otro durante este tiempo.
+#   Subirlo si siguen apareciendo entradas y salidas seguidas; bajarlo si se pierden salidas.
+conteo:
+  afuera: rosa
+  adentro: verde
+  confirmar_s: 0.5
+  espera_s: 3
+
+# Modo anterior, con una línea que se cruza. No usar a la vez que "conteo". Está apagado: para volver a usarlo
+# quita el # de estas líneas (y el motor contará entradas y salidas con ella).
+# linea:
+#   x1: 0.44
+#   y1: 0.95
+#   x2: 0.44
+#   y2: 0.20
+# adentro: negativo
 
 # Zona alrededor de la línea (en píxeles) donde no se decide nada.
 # Evita contar a alguien que solo toca la línea o se queda en la puerta.

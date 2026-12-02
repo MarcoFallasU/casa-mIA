@@ -52,6 +52,10 @@ cd api
 Queda en http://localhost:8000. La documentación interactiva sale en http://localhost:8000/docs.
 Pruebas: `.venv\Scripts\python -m pytest`
 
+Qué hace: guarda el conteo en `api/casa.db` (un archivo, no se sube al repositorio), responde `GET /estado` y `GET /eventos`, recibe las entradas y salidas del motor y permite corregir el número a mano. Si el motor deja de mandar su señal de vida (`POST /latido`) por más de 60 segundos, la API guarda un corte en el historial y marca el estado como incierto hasta que alguien corrija el número. Ese tiempo se puede cambiar con la variable `CASA_LATIDO_MAX_S`.
+
+Para que el motor mande sus eventos a la API, abre las dos al mismo tiempo (la API primero) y corre el motor sin `--sin-api`.
+
 ### Motor
 Primero pon un video en `videos_locales/` y ajusta `fuente` y la `linea` en `motor/config.yaml`.
 ```powershell
@@ -62,5 +66,5 @@ cd motor
 .venv\Scripts\python motor.py --ver --sin-api --fuente 0   # lo mismo, con la webcam de la PC
 .venv\Scripts\python motor.py --ver --sin-api --fuente ruta\al\video.mp4
 ```
-En la ventana: la línea amarilla es la puerta, la franja es la zona de umbral, verde es una persona del lado de adentro, rojo del lado de afuera y gris dentro del umbral. Con `q` o `Esc` se cierra y con la barra espaciadora se pausa.
+En la ventana se ven las zonas de la puerta (rosa, amarilla y verde, dibujadas a mano y guardadas en `zonas:` de `motor/config.yaml`) y cada persona detectada con su número. Se cuenta así: quien toca primero la rosa, luego la verde y deja de tocar la rosa es una entrada; al revés, una salida (la regla completa está en `docs/scope.md`, sección 1.3). La consola avisa cuando alguien queda "en proceso" y cuando se cuenta un evento. El modo anterior, con una línea que se cruza, sigue en el config comentado. Con `q` o `Esc` se cierra y con la barra espaciadora se pausa.
 Pruebas: `.venv\Scripts\python -m pytest`

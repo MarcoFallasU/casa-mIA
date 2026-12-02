@@ -24,12 +24,19 @@ def iniciar() -> None:
             """
             CREATE TABLE IF NOT EXISTS eventos (
                 id        INTEGER PRIMARY KEY AUTOINCREMENT,
-                tipo      TEXT NOT NULL,      -- entrada | salida | correccion
+                tipo      TEXT NOT NULL,      -- entrada | salida | correccion | corte
                 cantidad  INTEGER NOT NULL,
-                origen    TEXT NOT NULL,      -- camara | manual | simulador
-                hora      TEXT NOT NULL,      -- ISO 8601
+                origen    TEXT NOT NULL,      -- camara | manual | simulador | sistema
+                hora      TEXT NOT NULL,      -- ISO 8601 (en un corte, cuándo empezó)
                 anomalia  INTEGER NOT NULL DEFAULT 0,
-                nota      TEXT
+                nota      TEXT,
+                fin       TEXT                -- solo en cortes: cuándo terminó (NULL = sigue el corte)
+            );
+
+            -- Última señal de vida de cada componente (por ahora solo "motor")
+            CREATE TABLE IF NOT EXISTS latidos (
+                componente TEXT PRIMARY KEY,
+                ultima_vez TEXT NOT NULL
             );
 
             -- Una sola fila (id = 1) con el estado actual
@@ -45,3 +52,7 @@ def iniciar() -> None:
             VALUES (1, 0, 1, NULL, NULL);
             """
         )
+        # Bases creadas antes de que existieran los cortes no tienen la columna "fin"
+        columnas = [f["name"] for f in con.execute("PRAGMA table_info(eventos)")]
+        if "fin" not in columnas:
+            con.execute("ALTER TABLE eventos ADD COLUMN fin TEXT")
