@@ -33,6 +33,14 @@ def iniciar() -> None:
                 fin       TEXT                -- solo en cortes: cuándo terminó (NULL = sigue el corte)
             );
 
+            -- Foto del momento de cada entrada o salida (la manda el motor). Son
+            -- imágenes de la familia: viven solo en este archivo, que no se sube al repositorio.
+            CREATE TABLE IF NOT EXISTS capturas (
+                evento_id INTEGER PRIMARY KEY REFERENCES eventos(id),
+                jpg       BLOB NOT NULL,
+                creada    TEXT NOT NULL   -- ISO 8601, para borrar las viejas
+            );
+
             -- Última señal de vida de cada componente (por ahora solo "motor")
             CREATE TABLE IF NOT EXISTS latidos (
                 componente TEXT PRIMARY KEY,

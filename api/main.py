@@ -7,11 +7,11 @@ import asyncio
 import os
 import shutil
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -104,7 +104,7 @@ def registrar_evento(evento: EventoEntrada):
             else:
                 personas -= evento.cantidad
 
-        con.execute(
+        cursor = con.execute(
             "INSERT INTO eventos (tipo, cantidad, origen, hora, anomalia, nota) VALUES (?, ?, ?, ?, ?, ?)",
             (evento.tipo, evento.cantidad, evento.origen, hora, anomalia, nota),
         )
@@ -112,7 +112,8 @@ def registrar_evento(evento: EventoEntrada):
             "UPDATE estado SET personas = ?, confiable = ?, motivo_incierto = ?, ultimo_movimiento = ? WHERE id = 1",
             (personas, confiable, motivo, hora),
         )
-        return {"anomalia": bool(anomalia), **_leer_estado(con)}
+        # "id" sirve para mandar después la captura de este evento
+        return {"id": cursor.lastrowid, "anomalia": bool(anomalia), **_leer_estado(con)}
 
 
 @app.get("/estado")
@@ -141,10 +142,65 @@ def historial(limite: int = 50):
     limite = max(1, min(limite, 500))
     with db.conectar() as con:
         filas = con.execute(
-            "SELECT id, tipo, cantidad, origen, hora, anomalia, nota, fin FROM eventos ORDER BY id DESC LIMIT ?",
+            "SELECT e.id, e.tipo, e.cantidad, e.origen, e.hora, e.anomalia, e.nota, e.fin, "
+            "c.evento_id IS NOT NULL AS tiene_captura "
+            "FROM eventos e LEFT JOIN capturas c ON c.evento_id = e.id "
+            "ORDER BY e.id DESC LIMIT ?",
             (limite,),
         ).fetchall()
-    return [{**dict(f), "anomalia": bool(f["anomalia"])} for f in filas]
+    return [{**dict(f), "anomalia": bool(f["anomalia"]), "tiene_captura": bool(f["tiene_captura"])} for f in filas]
+
+
+# --- Capturas ---------------------------------------------------------------
+
+MAX_CAPTURA_BYTES = 2 * 1024 * 1024  # 2 MB: una foto del motor pesa mucho menos
+
+
+def _dias_de_capturas() -> float:
+    """Cuántos días se guardan las capturas antes de borrarse solas."""
+    return float(os.environ.get("CASA_CAPTURAS_DIAS", "30"))
+
+
+def _borrar_capturas_viejas(con, ahora: datetime, dias: float) -> int:
+    limite = (ahora - timedelta(days=dias)).isoformat()
+    return con.execute("DELETE FROM capturas WHERE creada < ?", (limite,)).rowcount
+
+
+@app.put("/eventos/{evento_id}/captura", status_code=201)
+async def subir_captura(evento_id: int, request: Request):
+    """El motor manda la foto (JPEG) del momento de una entrada o salida.
+
+    El cuerpo es la imagen tal cual, con Content-Type: image/jpeg.
+    """
+    largo = request.headers.get("content-length")
+    if largo and largo.isdigit() and int(largo) > MAX_CAPTURA_BYTES:
+        raise HTTPException(413, "La captura es demasiado grande")
+    datos = await request.body()
+    if len(datos) > MAX_CAPTURA_BYTES:
+        raise HTTPException(413, "La captura es demasiado grande")
+    if not datos.startswith(b"\xff\xd8"):
+        raise HTTPException(415, "La captura tiene que ser una imagen JPEG")
+
+    ahora = _ahora()
+    with db.conectar() as con:
+        if not con.execute("SELECT 1 FROM eventos WHERE id = ?", (evento_id,)).fetchone():
+            raise HTTPException(404, "No existe ese evento")
+        con.execute(
+            "INSERT INTO capturas (evento_id, jpg, creada) VALUES (?, ?, ?) "
+            "ON CONFLICT(evento_id) DO UPDATE SET jpg = excluded.jpg, creada = excluded.creada",
+            (evento_id, datos, ahora.isoformat()),
+        )
+        _borrar_capturas_viejas(con, ahora, _dias_de_capturas())
+    return {"ok": True, "evento_id": evento_id, "bytes": len(datos)}
+
+
+@app.get("/eventos/{evento_id}/captura")
+def ver_captura(evento_id: int):
+    with db.conectar() as con:
+        fila = con.execute("SELECT jpg FROM capturas WHERE evento_id = ?", (evento_id,)).fetchone()
+    if not fila:
+        raise HTTPException(404, "Ese evento no tiene captura")
+    return Response(content=fila["jpg"], media_type="image/jpeg")
 
 
 @app.post("/latido")

@@ -17,7 +17,8 @@ from pathlib import Path
 
 import yaml
 
-from cliente_api import Latidos, enviar_evento
+from captura import hacer_captura
+from cliente_api import EnviadorEventos, Latidos
 from conteo import ContadorPorZonas
 from cruce import DetectorDeCruces, Linea
 from zonas import crear_zonas, zonas_que_toca
@@ -76,9 +77,13 @@ def main() -> None:
     visor = None
 
     latidos = None
+    enviador = None
+    mandar_capturas = cfg.get("enviar_capturas", True)
     if not args.sin_api:
         latidos = Latidos(cfg["api_url"])  # le avisa a la API que el motor sigue viendo video
         latidos.iniciar()
+        enviador = EnviadorEventos(cfg["api_url"])  # manda entradas y salidas sin frenar el video
+        enviador.iniciar()
 
     print(f"Fuente: {fuente}")
     resultados = modelo.track(
@@ -146,12 +151,20 @@ def main() -> None:
                     print(f"[{evento}] persona {id_persona} ({cuando})")
                     if visor:
                         visor.registrar_evento(evento, id_persona)
-                    if not args.sin_api:
-                        enviar_evento(cfg["api_url"], evento)
+                    if enviador:
+                        foto = None
+                        if mandar_capturas:
+                            try:
+                                foto = hacer_captura(r.orig_img, caja, evento)
+                            except Exception as e:  # noqa: BLE001 - sin foto, pero el evento se manda igual
+                                print(f"[aviso] No se pudo hacer la captura: {e}")
+                        enviador.enviar(evento, foto)
 
             if visor and not visor.mostrar(r.orig_img, personas):
                 break
     finally:
+        if enviador:
+            enviador.detener()  # termina de mandar lo que quedó en la fila
         if latidos:
             latidos.detener()
         if visor:

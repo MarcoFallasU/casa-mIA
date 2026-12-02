@@ -56,6 +56,8 @@ Qué hace: guarda el conteo en `api/casa.db` (un archivo, no se sube al reposito
 
 Para que el motor mande sus eventos a la API, abre las dos al mismo tiempo (la API primero) y corre el motor sin `--sin-api`.
 
+Con cada entrada o salida el motor manda también una foto de ese momento, con un recuadro en la persona. Se ve en `http://localhost:8000/eventos/{id}/captura` (el `id` sale en `/eventos`). Se guardan dentro de `api/casa.db`, nunca se suben al repositorio y se borran solas a los 30 días. Para apagarlas, pon `enviar_capturas: false` en `motor/config.yaml`. Ojo: por ahora cualquiera en tu Wi-Fi que conozca la dirección puede verlas.
+
 ### Página web
 La misma API sirve la página: con la API corriendo, abre http://localhost:8000. Muestra cuántas personas hay en la casa y un aviso si el conteo es dudoso. No muestra la cámara a propósito: así quien abra la página no ve el video de la casa. go2rtc solo lo necesita el motor, no la página.
 Se actualiza sola cada 2 segundos. El código está en `frontend/index.html`, un solo archivo.

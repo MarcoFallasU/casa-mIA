@@ -273,6 +273,9 @@ El servidor no necesita saber si los eventos vienen de la IA o de pruebas. Todos
   { "personas": 0 }
   ```
 - `GET /eventos?limite=50` devuelve el historial, incluidos cortes y correcciones. Los cortes traen `tipo: "corte"`, la hora de inicio en `hora` y la de fin en `fin` (`null` si sigue el corte).
+- `POST /eventos` devuelve también el `id` del evento creado.
+- `PUT /eventos/{id}/captura` guarda la foto del momento de esa entrada o salida. La manda el motor: el cuerpo es la imagen JPEG tal cual (máximo 2 MB). Las capturas se borran solas a los 30 días (`CASA_CAPTURAS_DIAS`); el evento se queda.
+- `GET /eventos/{id}/captura` devuelve esa foto. En el historial, cada evento dice `tiene_captura`.
 - `GET /salud` devuelve el estado de cada componente: la API, la base de datos, el motor (si da señal de vida) y el disco usado.
 - `POST /latido` es la señal de vida del motor. Se manda cada 10 segundos mientras el motor recibe video. Si pasan más de 60 segundos sin señal, la API abre un corte y marca el estado como incierto. Cuando la señal vuelve, cierra el corte y el estado sigue incierto hasta que alguien corrige el número.
   ```json

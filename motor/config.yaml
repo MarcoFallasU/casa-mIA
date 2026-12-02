@@ -71,3 +71,6 @@ margen_px: 20
 
 # A dónde se mandan las entradas y salidas
 api_url: http://localhost:8000
+
+# Mandar a la API una foto del momento de cada entrada o salida (true o false)
+enviar_capturas: true
