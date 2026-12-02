@@ -1,0 +1,36 @@
+# Despliegue en Render (https://render.com) como "Blueprint".
+#
+# Solo sube la API y la página web. El motor y go2rtc se quedan en la casa y le
+# mandan a esta API solo números y fotos de cada entrada o salida, nunca el video.
+#
+# La base de datos NO es la de Render: la gratuita de Render se borra a los 30 días.
+# Se usa Postgres de Neon (gratis y sin vencimiento): su dirección se pega a mano
+# en DATABASE_URL. Pasos completos en el README, sección "Subir a Render".
+services:
+  - type: web
+    name: casa-mia
+    runtime: python
+    plan: free
+    buildCommand: pip install -r api/requirements.txt
+    startCommand: cd api && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /vivo
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      # Para que las horas de los mensajes salgan en hora de Costa Rica
+      - key: TZ
+        value: America/Costa_Rica
+      # La API no arranca si falta alguna clave (en internet no puede quedar abierta)
+      - key: CASA_EXIGIR_CLAVES
+        value: "1"
+      # Dirección de la base de Neon. Render la pide al crear el servicio.
+      - key: DATABASE_URL
+        sync: false
+      # Clave del motor: Render la inventa. Cópiala después al .env de tu computadora.
+      - key: CASA_CLAVE_MOTOR
+        generateValue: true
+      # Usuario y contraseña para que la familia entre a la página
+      - key: CASA_USUARIO
+        value: familia
+      - key: CASA_CLAVE_FAMILIA
+        sync: false

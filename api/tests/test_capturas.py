@@ -77,7 +77,7 @@ def test_las_capturas_viejas_se_borran_solas(cliente):
     # Se hace pasar la captura por una de hace 40 días
     hace_40 = (datetime.now().astimezone() - timedelta(days=40)).isoformat()
     with db.conectar() as con:
-        con.execute("UPDATE capturas SET creada = ? WHERE evento_id = ?", (hace_40, vieja))
+        con.ejecutar("UPDATE capturas SET creada = :c WHERE evento_id = :e", c=hace_40, e=vieja)
 
     nueva = crear_evento(cliente)
     subir(cliente, nueva)  # al guardar una nueva se borran las de más de 30 días

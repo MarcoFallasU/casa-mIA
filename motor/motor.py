@@ -21,7 +21,11 @@ from captura import hacer_captura
 from cliente_api import EnviadorEventos, Latidos
 from conteo import ContadorPorZonas
 from cruce import DetectorDeCruces, Linea
+from entorno import ajustes_de_la_api, cargar_env
 from zonas import crear_zonas, zonas_que_toca
+
+# El .env de la raíz del proyecto: dirección de la API en la nube y la clave del motor
+cargar_env(Path(__file__).resolve().parent.parent / ".env")
 
 
 def cargar_config(ruta: Path) -> dict:
@@ -80,9 +84,11 @@ def main() -> None:
     enviador = None
     mandar_capturas = cfg.get("enviar_capturas", True)
     if not args.sin_api:
-        latidos = Latidos(cfg["api_url"])  # le avisa a la API que el motor sigue viendo video
+        api_url, clave = ajustes_de_la_api(cfg["api_url"])
+        print(f"API: {api_url} ({'con' if clave else 'sin'} clave del motor)")
+        latidos = Latidos(api_url, clave)  # le avisa a la API que el motor sigue viendo video
         latidos.iniciar()
-        enviador = EnviadorEventos(cfg["api_url"])  # manda entradas y salidas sin frenar el video
+        enviador = EnviadorEventos(api_url, clave)  # manda entradas y salidas sin frenar el video
         enviador.iniciar()
 
     print(f"Fuente: {fuente}")

@@ -104,6 +104,37 @@ def test_el_hilo_manda_lo_que_esta_en_la_fila():
     assert len(api.puts) == 1
 
 
+def test_con_clave_la_manda_en_el_evento_y_en_la_captura():
+    vistos = []
+
+    def post(url, json=None, headers=None, **kw):
+        vistos.append(("post", headers))
+        return Respuesta({"id": 7})
+
+    def put(url, data=None, headers=None, **kw):
+        vistos.append(("put", headers))
+        return Respuesta()
+
+    e = EnviadorEventos("http://api", clave="secreta", post=post, put=put, dormir=lambda s: None)
+    e.procesar(item())
+    assert vistos[0] == ("post", {"X-Clave-Motor": "secreta"})
+    assert vistos[1] == ("put", {"X-Clave-Motor": "secreta", "Content-Type": "image/jpeg"})
+
+
+def test_clave_rechazada_avisa_claro(capsys):
+    class Rechazo(requests.HTTPError):
+        pass
+
+    def post(url, **kw):
+        error = Rechazo("401")
+        error.response = type("R", (), {"status_code": 401})()
+        return Respuesta(falla=error)
+
+    e = EnviadorEventos("http://api", clave="mala", post=post, put=None, dormir=lambda s: None)
+    assert e.procesar(item()) is False
+    assert "CASA_CLAVE_MOTOR" in capsys.readouterr().out
+
+
 def test_la_hora_es_la_del_evento_no_la_del_envio():
     api = ApiFalsa()
     e = enviador(api)

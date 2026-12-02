@@ -18,9 +18,14 @@ class EnviadorEventos:
     reintentar contaría a la persona dos veces.
     """
 
+    # La API gratuita de Render se duerme si nadie la usa y tarda cerca de un minuto
+    # en despertar. Se le da ese tiempo antes de dar el envío por perdido.
+    ESPERA_RESPUESTA_S = 70
+
     def __init__(
         self,
         api_url: str,
+        clave: str | None = None,
         origen: str = "camara",
         intentos: int = 3,
         espera_entre_intentos_s: float = 2,
@@ -29,6 +34,7 @@ class EnviadorEventos:
         dormir=time.sleep,
     ):
         self.api_url = api_url
+        self._encabezados = {"X-Clave-Motor": clave} if clave else {}
         self.origen = origen
         self.intentos = intentos
         self.espera_s = espera_entre_intentos_s
@@ -55,7 +61,11 @@ class EnviadorEventos:
                     return None
                 self._dormir(self.espera_s)
             except requests.RequestException as e:
-                print(f"[aviso] No se pudo mandar {que} a la API: {e}")
+                respuesta = getattr(e, "response", None)
+                if respuesta is not None and respuesta.status_code == 401:
+                    print(f"[aviso] La API rechazó {que}: falta CASA_CLAVE_MOTOR en el .env o es incorrecta")
+                else:
+                    print(f"[aviso] No se pudo mandar {que} a la API: {e}")
                 return None
         return None
 
@@ -64,7 +74,10 @@ class EnviadorEventos:
         tipo, cantidad, hora, captura = item
         cuerpo = {"tipo": tipo, "cantidad": cantidad, "origen": self.origen, "hora": hora}
         r = self._con_reintentos(
-            "el evento", lambda: self._post(f"{self.api_url}/eventos", json=cuerpo, timeout=3)
+            "el evento",
+            lambda: self._post(
+                f"{self.api_url}/eventos", json=cuerpo, headers=self._encabezados, timeout=self.ESPERA_RESPUESTA_S
+            ),
         )
         if r is None:
             return False
@@ -76,8 +89,8 @@ class EnviadorEventos:
                 lambda: self._put(
                     f"{self.api_url}/eventos/{evento_id}/captura",
                     data=captura,
-                    headers={"Content-Type": "image/jpeg"},
-                    timeout=10,
+                    headers={**self._encabezados, "Content-Type": "image/jpeg"},
+                    timeout=self.ESPERA_RESPUESTA_S,
                 ),
             )
         return True
@@ -110,8 +123,16 @@ class Latidos:
     video se corta, la señal se calla y la API marca el conteo como incierto.
     """
 
-    def __init__(self, api_url: str, cada_s: float = 10, max_sin_cuadros_s: float = 15, post=requests.post):
+    def __init__(
+        self,
+        api_url: str,
+        clave: str | None = None,
+        cada_s: float = 10,
+        max_sin_cuadros_s: float = 15,
+        post=requests.post,
+    ):
         self.api_url = api_url
+        self._encabezados = {"X-Clave-Motor": clave} if clave else {}
         self.cada_s = cada_s
         self.max_sin_cuadros_s = max_sin_cuadros_s
         self._post = post
@@ -128,7 +149,9 @@ class Latidos:
         if self._ultimo_cuadro is None or time.monotonic() - self._ultimo_cuadro > self.max_sin_cuadros_s:
             return False
         try:
-            r = self._post(f"{self.api_url}/latido", json={"componente": "motor"}, timeout=3)
+            r = self._post(
+                f"{self.api_url}/latido", json={"componente": "motor"}, headers=self._encabezados, timeout=30
+            )
             r.raise_for_status()
             self._fallo_avisado = False
             return True

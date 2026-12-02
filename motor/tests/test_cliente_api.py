@@ -28,6 +28,14 @@ def test_manda_la_senal_si_hay_video():
     assert llamadas == [("http://x/latido", {"componente": "motor"})]
 
 
+def test_con_clave_la_manda_en_el_latido():
+    vistos = []
+    l = Latidos("http://x", clave="secreta", post=lambda url, **k: vistos.append(k["headers"]) or Respuesta())
+    l.cuadro_procesado()
+    l._mandar_si_hay_video()
+    assert vistos == [{"X-Clave-Motor": "secreta"}]
+
+
 def test_se_calla_si_el_video_se_corto():
     llamadas = []
     l = Latidos("http://x", max_sin_cuadros_s=0, post=lambda *a, **k: llamadas.append(a) or Respuesta())

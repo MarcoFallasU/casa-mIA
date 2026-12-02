@@ -1,0 +1,4 @@
+# Lo de la API más lo necesario para correr las pruebas (solo en tu computadora)
+-r requirements.txt
+pytest
+httpx
