@@ -303,6 +303,11 @@ App web (tecnología por definir). Por ahora no habrá bot de Telegram ni avisos
 
 ---
 
+## Pendientes
+
+- **Velocidad del modelo en procesador.** Medido el 2026-12-02 en la PC de desarrollo (Ryzen 5 3400G, sin usar la tarjeta gráfica): de 0.3 a 0.6 s por imagen, o sea 1.5 a 3 imágenes por segundo, contra unas 15 que manda la cámara. Con tan pocas imágenes, alguien que pasa corriendo puede no contarse. La laptop no tiene tarjeta gráfica, así que hay que optimizar para procesador: convertir el modelo a ONNX (u OpenVINO) y analizar imágenes más pequeñas (`imgsz` 320 a 416). Medir otra vez en la laptop.
+- **Resolución de la cámara.** Por go2rtc la Nexxt solo entrega 640×360, aunque se le pida HD (probado el 2026-12-02). Opciones: buscar en la app Tuya Smart una opción ONVIF o RTSP local, usar las grabaciones de la microSD para medir la precisión, o una cámara con RTSP local.
+
 ## Fuera del prototipo (ideas futuras)
 
 - Contar también en el portón (dos zonas: terreno y casa).
